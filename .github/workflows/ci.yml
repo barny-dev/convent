@@ -2,14 +2,18 @@ name: CI
 
 on:
   push:
-    branches: [ main, copilot/** ]
+    branches: [ master, copilot/** ]
   pull_request:
-    branches: [ main ]
+    branches: [ master ]
+
+permissions:
+  contents: read
 
 jobs:
   build-and-test:
     name: Build and Test
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     
     strategy:
       matrix:
@@ -18,16 +22,18 @@ jobs:
     
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      with:
+        persist-credentials: false
     
     - name: Setup Haskell
-      uses: haskell-actions/setup@v2
+      uses: haskell-actions/setup@9f3ac506801e8cf9661c4418b85eac599d33e426 # v2
       with:
         ghc-version: ${{ matrix.ghc }}
         cabal-version: ${{ matrix.cabal }}
     
     - name: Cache cabal store
-      uses: actions/cache@v4
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
       with:
         path: |
           ~/.cabal/store

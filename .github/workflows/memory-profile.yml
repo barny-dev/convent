@@ -6,27 +6,35 @@ on:
       message_count:
         description: 'Number of messages to post'
         required: false
-        default: '1000'
+        type: number
+        default: 1000
       wait_time:
         description: 'Time to wait after posting (seconds)'
         required: false
-        default: '60'
+        type: number
+        default: 60
+
+permissions:
+  contents: read
 
 jobs:
   memory-profile:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       
       - name: Set up GHC
-        uses: haskell-actions/setup@v2
+        uses: haskell-actions/setup@9f3ac506801e8cf9661c4418b85eac599d33e426 # v2
         with:
           ghc-version: '9.10.1'
           cabal-version: 'latest'
           
       - name: Cache dependencies
-        uses: actions/cache@v3
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
             ~/.cabal/store
@@ -210,12 +218,23 @@ jobs:
           chmod +x memory_experiment.sh
       
       - name: Run memory profiling experiment
+        env:
+          MESSAGE_COUNT: ${{ inputs.message_count }}
+          WAIT_TIME: ${{ inputs.wait_time }}
         run: |
-          ./memory_experiment.sh "${{ github.event.inputs.message_count }}" "${{ github.event.inputs.wait_time }}"
+          [[ "$MESSAGE_COUNT" =~ ^[1-9][0-9]{0,4}$ ]] && (( MESSAGE_COUNT <= 10000 )) || {
+            echo 'message_count must be an integer between 1 and 10000' >&2
+            exit 1
+          }
+          [[ "$WAIT_TIME" =~ ^(0|[1-9][0-9]{0,2})$ ]] && (( WAIT_TIME <= 300 )) || {
+            echo 'wait_time must be an integer between 0 and 300' >&2
+            exit 1
+          }
+          ./memory_experiment.sh "$MESSAGE_COUNT" "$WAIT_TIME"
       
       - name: Upload memory profile results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: memory-profile-results
           path: |
@@ -224,13 +243,16 @@ jobs:
       
       - name: Display results summary
         if: always()
+        env:
+          MESSAGE_COUNT: ${{ inputs.message_count }}
+          WAIT_TIME: ${{ inputs.wait_time }}
         run: |
           if [ -f memory_stats.log ]; then
             echo "## Memory Profiling Results" >> $GITHUB_STEP_SUMMARY
             echo "" >> $GITHUB_STEP_SUMMARY
             echo "### Configuration" >> $GITHUB_STEP_SUMMARY
-            echo "- Messages: ${{ github.event.inputs.message_count || 1000 }}" >> $GITHUB_STEP_SUMMARY
-            echo "- Wait time: ${{ github.event.inputs.wait_time || 60 }}s" >> $GITHUB_STEP_SUMMARY
+            echo "- Messages: $MESSAGE_COUNT" >> $GITHUB_STEP_SUMMARY
+            echo "- Wait time: ${WAIT_TIME}s" >> $GITHUB_STEP_SUMMARY
             echo "" >> $GITHUB_STEP_SUMMARY
             echo "### Memory Usage (RSS)" >> $GITHUB_STEP_SUMMARY
             echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
